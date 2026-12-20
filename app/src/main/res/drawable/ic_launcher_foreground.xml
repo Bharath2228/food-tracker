@@ -4,7 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Leaf body -->
     <path
-        android:fillColor="#4ADE80"
-        android:pathData="M54,24 C40,24 32,34 32,48 C32,58 38,65 46,68 L46,86 C46,89.3 48.7,92 52,92 L56,92 C59.3,92 62,89.3 62,86 L62,68 C70,65 76,58 76,48 C76,34 68,24 54,24 Z" />
+        android:fillColor="#34D399"
+        android:pathData="M54,26 C70,26 80,38 80,52 C80,66 70,77 57,81 L57,84 C57,85.66 55.66,87 54,87 C52.34,87 51,85.66 51,84 L51,81 C38,77 28,66 28,52 C28,38 38,26 54,26 Z" />
+    <!-- Center vein -->
+    <path
+        android:strokeColor="#0D1110"
+        android:strokeWidth="2.6"
+        android:pathData="M54,80 C53,66 48,48 40,34" />
+    <!-- Glossy highlight -->
+    <path
+        android:fillColor="#4DFFFFFF"
+        android:pathData="M67,37 C67,39.2 65.2,41 63,41 C60.8,41 59,39.2 59,37 C59,34.8 60.8,33 63,33 C65.2,33 67,34.8 67,37 Z" />
 </vector>

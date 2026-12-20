@@ -15,11 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -40,6 +39,10 @@ import com.bharath.foodtracker.sheets.SheetFoodEntry
 import com.bharath.foodtracker.sheets.SheetSyncConfig
 import com.bharath.foodtracker.sheets.SheetSyncManager
 import com.bharath.foodtracker.sheets.toFoodEntry
+import com.bharath.foodtracker.ui.theme.MacroCarbs
+import com.bharath.foodtracker.ui.theme.MacroEnergy
+import com.bharath.foodtracker.ui.theme.MacroFat
+import com.bharath.foodtracker.ui.theme.MacroProtein
 import com.bharath.foodtracker.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,23 +94,19 @@ fun SheetSyncScreen(
 
     LaunchedEffect(Unit) { refresh() }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 48.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 48.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-            }
+            TonalIconButton(Icons.Filled.ArrowBack, "Back", onBack)
             Text(
                 text = "Review sheet log",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
-            IconButton(onClick = onOpenSetup) {
-                Icon(Icons.Filled.Settings, contentDescription = "Connect Google Sheet", tint = MaterialTheme.colorScheme.onBackground)
-            }
+            TonalIconButton(Icons.Filled.Settings, "Connect Google Sheet", onOpenSetup)
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "Pull down to check for new rows muse added to your sheet.",
             style = MaterialTheme.typography.bodyMedium,
@@ -115,10 +114,8 @@ fun SheetSyncScreen(
         )
         Spacer(Modifier.height(16.dp))
 
-        if (errorMessage != null) {
-            Text(errorMessage!!, color = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.height(16.dp))
-        }
+        StatusBanner(message = errorMessage, isError = true, onDismiss = { errorMessage = null })
+        if (errorMessage != null) Spacer(Modifier.height(16.dp))
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -134,16 +131,20 @@ fun SheetSyncScreen(
                     item {
                         Button(
                             onClick = { pendingEntries.forEach(::logEntry) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                         ) {
-                            Text("Log all ${pendingEntries.size}")
+                            Text("Log all ${pendingEntries.size}", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
                 items(pendingEntries, key = { it.rowNumber }) { entry ->
                     Card(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -153,19 +154,38 @@ fun SheetSyncScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = buildString {
-                                    listOfNotNull(entry.date, entry.time, entry.meal, entry.serving)
-                                        .forEach { append("$it  \u00b7  ") }
-                                    append("${entry.energyKcal?.toInt() ?: 0} kcal")
-                                    entry.fatGrams?.let { append("  \u00b7  F ${it.toInt()}g") }
-                                    entry.proteinGrams?.let { append("  \u00b7  P ${it.toInt()}g") }
-                                    entry.carbsGrams?.let { append("  \u00b7  C ${it.toInt()}g") }
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = listOfNotNull(entry.date, entry.time, entry.meal, entry.serving).joinToString("  \u00b7  "),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    MacroDot(MacroEnergy)
+                                    Text("${entry.energyKcal?.toInt() ?: 0} kcal", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                                entry.fatGrams?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        MacroDot(MacroFat)
+                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                entry.proteinGrams?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        MacroDot(MacroProtein)
+                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                                entry.carbsGrams?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        MacroDot(MacroCarbs)
+                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
                             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                                 OutlinedButton(onClick = { logEntry(entry) }, shape = RoundedCornerShape(50)) {
                                     Text("Log")

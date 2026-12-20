@@ -17,8 +17,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key so it can be installed directly for on-device testing.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

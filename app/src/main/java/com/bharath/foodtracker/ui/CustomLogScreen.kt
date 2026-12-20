@@ -2,20 +2,17 @@ package com.bharath.foodtracker.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.History
@@ -25,15 +22,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +39,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bharath.foodtracker.FoodEntry
 import com.bharath.foodtracker.parseFoodLogText
-import com.bharath.foodtracker.ui.theme.OutlineGray
+import com.bharath.foodtracker.ui.theme.MacroCarbs
+import com.bharath.foodtracker.ui.theme.MacroEnergy
+import com.bharath.foodtracker.ui.theme.MacroFat
+import com.bharath.foodtracker.ui.theme.MacroProtein
 import com.bharath.foodtracker.ui.theme.TextSecondary
 
 private val servingUnits = listOf("gram", "ml", "oz", "serving")
@@ -59,7 +54,6 @@ fun CustomLogScreen(
     onDismissStatus: () -> Unit,
     onViewHistory: () -> Unit,
     onSyncSheet: () -> Unit,
-    onCancel: () -> Unit,
     onLog: (FoodEntry, onDone: () -> Unit) -> Unit,
 ) {
     var energy by rememberSaveable { mutableStateOf("") }
@@ -93,102 +87,96 @@ fun CustomLogScreen(
     }
 
     val canLog = energy.isNotBlank() || fat.isNotBlank() || protein.isNotBlank() || carbs.isNotBlank()
+    val isError = statusMessage?.let { "Couldn't" in it || "not granted" in it } ?: false
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(top = 48.dp, bottom = 24.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 48.dp, bottom = 32.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCancel) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-            }
+            AppLogo()
             Text(
                 text = "Custom log",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
-            IconButton(onClick = { applyPastedText() }) {
-                Icon(Icons.Filled.ContentPaste, contentDescription = "Paste from clipboard", tint = MaterialTheme.colorScheme.onBackground)
-            }
-            IconButton(onClick = onSyncSheet) {
-                Icon(Icons.Filled.CloudSync, contentDescription = "Sync from Google Sheet", tint = MaterialTheme.colorScheme.onBackground)
-            }
-            IconButton(onClick = onViewHistory) {
-                Icon(Icons.Filled.History, contentDescription = "View today's log", tint = MaterialTheme.colorScheme.onBackground)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TonalIconButton(Icons.Filled.ContentPaste, "Paste from clipboard", ::applyPastedText)
+                TonalIconButton(Icons.Filled.CloudSync, "Sync from Google Sheet", onSyncSheet)
+                TonalIconButton(Icons.Filled.History, "View today's log", onViewHistory)
             }
         }
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "custom food or just quickly log macros — tap the paste icon to fill this in from muse",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
-            modifier = Modifier.padding(start = 48.dp, top = 0.dp, end = 8.dp),
+            modifier = Modifier.padding(end = 8.dp),
         )
 
-        if (statusMessage != null) {
-            Spacer(Modifier.height(16.dp))
-            Snackbar(
-                action = {
-                    OutlinedButton(onClick = onDismissStatus) { Text("Dismiss") }
-                },
-            ) {
-                Text(statusMessage)
-            }
-        }
+        StatusBanner(
+            message = statusMessage,
+            isError = isError,
+            onDismiss = onDismissStatus,
+            modifier = Modifier.padding(top = 16.dp),
+        )
 
         Spacer(Modifier.height(32.dp))
-        SectionHeader("Nutrition facts")
-        Spacer(Modifier.height(16.dp))
+        SectionLabel("Nutrition facts")
+        Spacer(Modifier.height(14.dp))
 
-        NumberField(label = "Energy", value = energy, onValueChange = { energy = it }, suffix = "kcal")
-        Spacer(Modifier.height(16.dp))
-        NumberField(label = "Fat", value = fat, onValueChange = { fat = it }, suffix = "g")
-        Spacer(Modifier.height(16.dp))
-        NumberField(label = "Protein", value = protein, onValueChange = { protein = it }, suffix = "g")
-        Spacer(Modifier.height(16.dp))
-        NumberField(label = "Carbs", value = carbs, onValueChange = { carbs = it }, suffix = "g")
+        NumberField(label = "Energy", value = energy, onValueChange = { energy = it }, suffix = "kcal", dotColor = MacroEnergy)
+        Spacer(Modifier.height(12.dp))
+        NumberField(label = "Fat", value = fat, onValueChange = { fat = it }, suffix = "g", dotColor = MacroFat)
+        Spacer(Modifier.height(12.dp))
+        NumberField(label = "Protein", value = protein, onValueChange = { protein = it }, suffix = "g", dotColor = MacroProtein)
+        Spacer(Modifier.height(12.dp))
+        NumberField(label = "Carbs", value = carbs, onValueChange = { carbs = it }, suffix = "g", dotColor = MacroCarbs)
 
         Spacer(Modifier.height(32.dp))
-        SectionHeader("Save as custom food")
-        Spacer(Modifier.height(16.dp))
+        SectionLabel("Save as custom food")
+        Spacer(Modifier.height(14.dp))
 
         OutlinedTextField(
             value = customName,
             onValueChange = { customName = it },
             placeholder = { Text("Custom name") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = fieldColors(),
+            shape = RoundedCornerShape(16.dp),
+            colors = filledFieldColors(),
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = servingSize,
                 onValueChange = { servingSize = it },
-                placeholder = { Text("Serving size") },
+                placeholder = { Text("Serving size", maxLines = 1) },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                colors = fieldColors(),
+                modifier = Modifier.weight(1.6f),
+                shape = RoundedCornerShape(16.dp),
+                colors = filledFieldColors(),
             )
             ExposedDropdownMenuBox(
                 expanded = unitMenuExpanded,
                 onExpandedChange = { unitMenuExpanded = it },
-                modifier = Modifier.widthIn(min = 110.dp),
+                modifier = Modifier.weight(1f),
             ) {
                 OutlinedTextField(
                     value = servingUnit,
                     onValueChange = {},
                     readOnly = true,
+                    singleLine = true,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitMenuExpanded) },
-                    modifier = Modifier.menuAnchor(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = fieldColors(),
+                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = filledFieldColors(),
                 )
                 ExposedDropdownMenu(
                     expanded = unitMenuExpanded,
@@ -207,15 +195,15 @@ fun CustomLogScreen(
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(36.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
-                onClick = onCancel,
+                onClick = ::clearForm,
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).height(54.dp),
             ) {
-                Text("Cancel")
+                Text("Clear")
             }
             Button(
                 onClick = {
@@ -234,43 +222,40 @@ fun CustomLogScreen(
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).height(54.dp),
             ) {
-                Text("Log")
+                Text("Log", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-}
-
-@Composable
-private fun NumberField(label: String, value: String, onValueChange: (String) -> Unit, suffix: String) {
+private fun NumberField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    suffix: String,
+    dotColor: androidx.compose.ui.graphics.Color,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = { new -> if (new.all { it.isDigit() || it == '.' }) onValueChange(new) },
-        placeholder = { Text(label) },
+        placeholder = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MacroDot(dotColor)
+                Text(label)
+            }
+        },
+        leadingIcon = if (value.isNotBlank()) {
+            { MacroDot(dotColor, modifier = Modifier.padding(start = 2.dp)) }
+        } else null,
         suffix = { Text(suffix, color = TextSecondary) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = fieldColors(),
+        shape = RoundedCornerShape(16.dp),
+        colors = filledFieldColors(),
     )
 }
-
-@Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = OutlineGray,
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedPlaceholderColor = TextSecondary,
-    focusedPlaceholderColor = TextSecondary,
-)

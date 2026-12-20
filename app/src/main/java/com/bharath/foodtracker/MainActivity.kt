@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -68,14 +72,33 @@ private fun FoodTrackerApp() {
         }
     }
 
-    NavHost(navController = navController, startDestination = "customLog") {
+    val motionDuration = 220
+    NavHost(
+        navController = navController,
+        startDestination = "customLog",
+        enterTransition = {
+            fadeIn(tween(motionDuration)) +
+                slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(motionDuration))
+        },
+        exitTransition = {
+            fadeOut(tween(150)) +
+                slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(motionDuration))
+        },
+        popEnterTransition = {
+            fadeIn(tween(motionDuration)) +
+                slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(motionDuration))
+        },
+        popExitTransition = {
+            fadeOut(tween(150)) +
+                slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(motionDuration))
+        },
+    ) {
         composable("customLog") {
             CustomLogScreen(
                 statusMessage = statusMessage,
                 onDismissStatus = { statusMessage = null },
                 onViewHistory = { navController.navigate("history") },
                 onSyncSheet = { navController.navigate("sheetSync") },
-                onCancel = { },
                 onLog = { entry, onDone ->
                     scope.launch {
                         try {

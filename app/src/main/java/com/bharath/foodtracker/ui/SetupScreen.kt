@@ -15,8 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,7 +30,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bharath.foodtracker.sheets.SheetSyncConfig
-import com.bharath.foodtracker.ui.theme.OutlineGray
 import com.bharath.foodtracker.ui.theme.TextSecondary
 
 @Composable
@@ -49,22 +47,20 @@ fun SetupScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(top = 48.dp, bottom = 24.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 48.dp, bottom = 32.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
-            }
+            TonalIconButton(Icons.Filled.ArrowBack, "Back", onBack)
             Text(
                 text = "Connect Google Sheet",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "One-time setup. See the README for how to create the service account " +
                 "and share your sheet with it.",
@@ -72,60 +68,59 @@ fun SetupScreen(onBack: () -> Unit) {
             color = TextSecondary,
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Service account JSON key",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
+            SectionLabel("Service account JSON key")
+            Spacer(Modifier.weight(1f))
+            TonalIconButton(
+                icon = Icons.Filled.ContentPaste,
+                contentDescription = "Paste",
+                onClick = { clipboardManager.getText()?.text?.let { serviceAccountJson = it } },
             )
-            IconButton(onClick = {
-                clipboardManager.getText()?.text?.let { serviceAccountJson = it }
-            }) {
-                Icon(Icons.Filled.ContentPaste, contentDescription = "Paste", tint = MaterialTheme.colorScheme.onBackground)
-            }
         }
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = serviceAccountJson,
             onValueChange = { serviceAccountJson = it },
             placeholder = { Text("Paste the whole .json file contents here") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = fieldColorsFor(),
+            shape = RoundedCornerShape(16.dp),
+            colors = filledFieldColors(),
         )
 
         Spacer(Modifier.height(24.dp))
 
-        Text("Spreadsheet ID", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(8.dp))
+        SectionLabel("Spreadsheet ID")
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = spreadsheetId,
             onValueChange = { spreadsheetId = it },
             placeholder = { Text("The long ID in the sheet's URL") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = fieldColorsFor(),
+            shape = RoundedCornerShape(16.dp),
+            colors = filledFieldColors(),
         )
 
         Spacer(Modifier.height(24.dp))
 
-        Text("Sheet / tab name", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(8.dp))
+        SectionLabel("Sheet / tab name")
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = sheetName,
             onValueChange = { sheetName = it },
             placeholder = { Text("Sheet1") },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = fieldColorsFor(),
+            shape = RoundedCornerShape(16.dp),
+            colors = filledFieldColors(),
         )
 
-        if (savedMessage != null) {
-            Spacer(Modifier.height(16.dp))
-            Text(savedMessage!!, color = MaterialTheme.colorScheme.primary)
-        }
+        StatusBanner(
+            message = savedMessage,
+            isError = false,
+            onDismiss = { savedMessage = null },
+            modifier = Modifier.padding(top = 20.dp),
+        )
 
         Spacer(Modifier.height(32.dp))
 
@@ -136,18 +131,14 @@ fun SetupScreen(onBack: () -> Unit) {
                 config.sheetName = sheetName.trim().ifBlank { "Sheet1" }
                 savedMessage = "Saved."
             },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
         ) {
-            Text("Save")
+            Text("Save", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
-
-@Composable
-private fun fieldColorsFor() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = OutlineGray,
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedPlaceholderColor = TextSecondary,
-    focusedPlaceholderColor = TextSecondary,
-)
