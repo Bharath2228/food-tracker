@@ -1,0 +1,97 @@
+package com.bharath.foodtracker
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Mass
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/** A single food entry as the user fills it in on the Custom log screen. */
+data class FoodEntry(
+    val name: String?,
+    val energyKcal: Double?,
+    val fatGrams: Double?,
+    val proteinGrams: Double?,
+    val carbsGrams: Double?,
+)
+
+class HealthConnectManager(private val context: Context) {
+
+    val client: HealthConnectClient? by lazy {
+        if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
+            HealthConnectClient.getOrCreate(context)
+        } else {
+            null
+        }
+    }
+
+    companion object {
+        val PERMISSIONS = setOf(
+            HealthPermission.getWritePermission(NutritionRecord::class),
+            HealthPermission.getReadPermission(NutritionRecord::class),
+        )
+
+        /** True when Health Connect itself needs to be installed/updated from the Play Store. */
+        fun isAvailable(context: Context): Boolean =
+            HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
+    }
+
+    suspend fun hasAllPermissions(): Boolean {
+        val granted = client?.permissionController?.getGrantedPermissions() ?: return false
+        return granted.containsAll(PERMISSIONS)
+    }
+
+    fun requestPermissionsContract() = PermissionController.createRequestPermissionResultContract()
+
+    /** Writes one food entry to Health Connect as a single NutritionRecord at the current time. */
+    suspend fun logFood(entry: FoodEntry) {
+        val healthConnectClient = client ?: error("Health Connect is not available on this device")
+        val now = Instant.now()
+        val zoneOffset = ZonedDateTime.now(ZoneId.systemDefault()).offset
+
+        val record = NutritionRecord(
+            startTime = now,
+            startZoneOffset = zoneOffset,
+            endTime = now,
+            endZoneOffset = zoneOffset,
+            name = entry.name,
+            energy = entry.energyKcal?.let { Energy.kilocalories(it) },
+            totalFat = entry.fatGrams?.let { Mass.grams(it) },
+            protein = entry.proteinGrams?.let { Mass.grams(it) },
+            totalCarbohydrate = entry.carbsGrams?.let { Mass.grams(it) },
+        )
+        healthConnectClient.insertRecords(listOf(record))
+    }
+
+    /** Reads today's logged nutrition entries (local day), most recent first. */
+    suspend fun readTodayEntries(): List<NutritionRecord> {
+        val healthConnectClient = client ?: return emptyList()
+        val zone = ZoneId.systemDefault()
+        val startOfDay = ZonedDateTime.now(zone).toLocalDate().atStartOfDay(zone).toInstant()
+        val now = Instant.now()
+
+        val response = healthConnectClient.readRecords(
+            ReadRecordsRequest(
+                recordType = NutritionRecord::class,
+                timeRangeFilter = TimeRangeFilter.between(startOfDay, now),
+            )
+        )
+        return response.records.sortedByDescending { it.startTime }
+    }
+
+    suspend fun deleteEntry(recordId: String) {
+        val healthConnectClient = client ?: return
+        healthConnectClient.deleteRecords(
+            recordType = NutritionRecord::class,
+            recordIdsList = listOf(recordId),
+            clientRecordIdsList = emptyList(),
+        )
+    }
+}
