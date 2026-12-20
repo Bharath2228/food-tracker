@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,20 +185,18 @@ fun CustomLogScreen(
                     shape = RoundedCornerShape(12.dp),
                     colors = fieldColors(),
                 )
-                ExposedDropdownMenuDefaults.run {
-                    androidx.compose.material3.ExposedDropdownMenu(
-                        expanded = unitMenuExpanded,
-                        onDismissRequest = { unitMenuExpanded = false },
-                    ) {
-                        servingUnits.forEach { unit ->
-                            DropdownMenuItem(
-                                text = { Text(unit) },
-                                onClick = {
-                                    servingUnit = unit
-                                    unitMenuExpanded = false
-                                },
-                            )
-                        }
+                ExposedDropdownMenu(
+                    expanded = unitMenuExpanded,
+                    onDismissRequest = { unitMenuExpanded = false },
+                ) {
+                    servingUnits.forEach { unit ->
+                        DropdownMenuItem(
+                            text = { Text(unit) },
+                            onClick = {
+                                servingUnit = unit
+                                unitMenuExpanded = false
+                            },
+                        )
                     }
                 }
             }

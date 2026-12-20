@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
@@ -66,6 +67,7 @@ class HealthConnectManager(private val context: Context) {
             totalFat = entry.fatGrams?.let { Mass.grams(it) },
             protein = entry.proteinGrams?.let { Mass.grams(it) },
             totalCarbohydrate = entry.carbsGrams?.let { Mass.grams(it) },
+            metadata = Metadata.manualEntry(),
         )
         healthConnectClient.insertRecords(listOf(record))
     }
