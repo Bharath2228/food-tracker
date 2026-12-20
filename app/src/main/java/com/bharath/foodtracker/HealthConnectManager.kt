@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -14,13 +15,18 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** A single food entry as the user fills it in on the Custom log screen. */
+/** A single food entry, whether typed on the Custom log screen or parsed from the sheet. */
 data class FoodEntry(
     val name: String?,
+    val time: Instant = Instant.now(),
+    val mealType: Int = MealType.MEAL_TYPE_UNKNOWN,
     val energyKcal: Double?,
     val fatGrams: Double?,
     val proteinGrams: Double?,
     val carbsGrams: Double?,
+    val fiberGrams: Double? = null,
+    val sugarGrams: Double? = null,
+    val sodiumMilligrams: Double? = null,
 )
 
 class HealthConnectManager(private val context: Context) {
@@ -51,22 +57,25 @@ class HealthConnectManager(private val context: Context) {
 
     fun requestPermissionsContract() = PermissionController.createRequestPermissionResultContract()
 
-    /** Writes one food entry to Health Connect as a single NutritionRecord at the current time. */
+    /** Writes one food entry to Health Connect as a single NutritionRecord. */
     suspend fun logFood(entry: FoodEntry) {
         val healthConnectClient = client ?: error("Health Connect is not available on this device")
-        val now = Instant.now()
-        val zoneOffset = ZonedDateTime.now(ZoneId.systemDefault()).offset
+        val zoneOffset = entry.time.atZone(ZoneId.systemDefault()).offset
 
         val record = NutritionRecord(
-            startTime = now,
+            startTime = entry.time,
             startZoneOffset = zoneOffset,
-            endTime = now,
+            endTime = entry.time,
             endZoneOffset = zoneOffset,
             name = entry.name,
+            mealType = entry.mealType,
             energy = entry.energyKcal?.let { Energy.kilocalories(it) },
             totalFat = entry.fatGrams?.let { Mass.grams(it) },
             protein = entry.proteinGrams?.let { Mass.grams(it) },
             totalCarbohydrate = entry.carbsGrams?.let { Mass.grams(it) },
+            dietaryFiber = entry.fiberGrams?.let { Mass.grams(it) },
+            sugar = entry.sugarGrams?.let { Mass.grams(it) },
+            sodium = entry.sodiumMilligrams?.let { Mass.grams(it / 1000.0) },
             metadata = Metadata.manualEntry(),
         )
         healthConnectClient.insertRecords(listOf(record))

@@ -18,6 +18,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bharath.foodtracker.ui.CustomLogScreen
 import com.bharath.foodtracker.ui.HistoryScreen
+import com.bharath.foodtracker.ui.SetupScreen
+import com.bharath.foodtracker.ui.SheetSyncScreen
 import com.bharath.foodtracker.ui.theme.FoodTrackerTheme
 import kotlinx.coroutines.launch
 
@@ -72,6 +74,7 @@ private fun FoodTrackerApp() {
                 statusMessage = statusMessage,
                 onDismissStatus = { statusMessage = null },
                 onViewHistory = { navController.navigate("history") },
+                onSyncSheet = { navController.navigate("sheetSync") },
                 onCancel = { },
                 onLog = { entry, onDone ->
                     scope.launch {
@@ -99,6 +102,16 @@ private fun FoodTrackerApp() {
                 healthConnectManager = healthConnectManager,
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable("sheetSync") {
+            SheetSyncScreen(
+                healthConnectManager = healthConnectManager,
+                onBack = { navController.popBackStack() },
+                onOpenSetup = { navController.navigate("setup") },
+            )
+        }
+        composable("setup") {
+            SetupScreen(onBack = { navController.popBackStack() })
         }
     }
 }

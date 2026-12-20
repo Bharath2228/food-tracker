@@ -58,5 +58,8 @@ dependencies {
     // Health Connect
     implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
 
+    // Encrypted on-device storage for the Sheets service account key
+    implementation("androidx.security:security-crypto:1.1.0-beta01")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

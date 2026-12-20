@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
@@ -57,6 +58,7 @@ fun CustomLogScreen(
     statusMessage: String?,
     onDismissStatus: () -> Unit,
     onViewHistory: () -> Unit,
+    onSyncSheet: () -> Unit,
     onCancel: () -> Unit,
     onLog: (FoodEntry, onDone: () -> Unit) -> Unit,
 ) {
@@ -111,6 +113,9 @@ fun CustomLogScreen(
             )
             IconButton(onClick = { applyPastedText() }) {
                 Icon(Icons.Filled.ContentPaste, contentDescription = "Paste from clipboard", tint = MaterialTheme.colorScheme.onBackground)
+            }
+            IconButton(onClick = onSyncSheet) {
+                Icon(Icons.Filled.CloudSync, contentDescription = "Sync from Google Sheet", tint = MaterialTheme.colorScheme.onBackground)
             }
             IconButton(onClick = onViewHistory) {
                 Icon(Icons.Filled.History, contentDescription = "View today's log", tint = MaterialTheme.colorScheme.onBackground)
