@@ -65,7 +65,7 @@ class HealthConnectManager(private val context: Context) {
         val record = NutritionRecord(
             startTime = entry.time,
             startZoneOffset = zoneOffset,
-            endTime = entry.time,
+            endTime = entry.time.plusSeconds(1),
             endZoneOffset = zoneOffset,
             name = entry.name,
             mealType = entry.mealType,
