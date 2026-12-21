@@ -15,6 +15,11 @@ class SheetSyncManager(private val config: SheetSyncConfig) {
         val client = SheetsClient(tokenProvider)
 
         val rows = client.fetchRows(spreadsheetId, config.sheetName)
+        // If the sheet now has fewer rows than our last synced row, it was cleared out from
+        // under us (e.g. a daily wipe) — row numbers start over, so forget the old watermark.
+        if (rows.size < config.lastSyncedRow) {
+            config.lastSyncedRow = 1
+        }
         val entries = parseSheetRows(rows)
         return entries.filter { it.rowNumber > config.lastSyncedRow }
     }
