@@ -34,10 +34,29 @@ class SheetSyncConfig(context: Context) {
         get() = prefs.getString("sheet_name", null) ?: "Sheet1"
         set(value) = prefs.edit().putString("sheet_name", value).apply()
 
-    /** Last sheet row (1-based, header = row 1) already imported into Health Connect. */
-    var lastSyncedRow: Int
-        get() = prefs.getInt("last_synced_row", 1)
-        set(value) = prefs.edit().putInt("last_synced_row", value).apply()
+    /** Import keys of the rows already logged from the current sheet, tracked per sheet and tab. */
+    var importedKeys: Set<String>
+        get() = prefs.getStringSet(importedKeysPref, null)?.toSet().orEmpty()
+        set(value) = prefs.edit().putStringSet(importedKeysPref, value).apply()
+
+    private val importedKeysPref: String
+        get() = "imported_rows:$spreadsheetId/$sheetName"
+
+    /**
+     * Highest row imported by older versions of the app, which only tracked a row number.
+     * Null once it has been converted to [importedKeys].
+     */
+    val legacyLastSyncedRow: Int?
+        get() = prefs.getInt("last_synced_row", 1).takeIf { it > 1 }
+
+    fun clearLegacyLastSyncedRow() = prefs.edit().remove("last_synced_row").apply()
+
+    /** Points sync at a sheet. The legacy row number only ever applied to the previous one. */
+    fun setSheet(newSpreadsheetId: String?, newSheetName: String) {
+        if (newSpreadsheetId != spreadsheetId || newSheetName != sheetName) clearLegacyLastSyncedRow()
+        spreadsheetId = newSpreadsheetId
+        sheetName = newSheetName
+    }
 
     val isConfigured: Boolean
         get() = !serviceAccountJson.isNullOrBlank() && !spreadsheetId.isNullOrBlank()

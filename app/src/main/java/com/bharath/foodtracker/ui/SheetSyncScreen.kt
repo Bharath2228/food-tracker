@@ -2,6 +2,7 @@ package com.bharath.foodtracker.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,12 +40,10 @@ import com.bharath.foodtracker.sheets.SheetFoodEntry
 import com.bharath.foodtracker.sheets.SheetSyncConfig
 import com.bharath.foodtracker.sheets.SheetSyncManager
 import com.bharath.foodtracker.sheets.toFoodEntry
-import com.bharath.foodtracker.ui.theme.MacroCarbs
-import com.bharath.foodtracker.ui.theme.MacroEnergy
-import com.bharath.foodtracker.ui.theme.MacroFat
-import com.bharath.foodtracker.ui.theme.MacroProtein
 import com.bharath.foodtracker.ui.theme.TextSecondary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -62,32 +61,60 @@ fun SheetSyncScreen(
 
     var pendingEntries by remember { mutableStateOf<List<SheetFoodEntry>>(emptyList()) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLogging by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<StatusMessage?>(null) }
 
     suspend fun refresh() {
+        if (isLogging || isRefreshing) return
         if (!config.isConfigured) {
-            errorMessage = "Connect your Google Sheet first."
+            statusMessage = StatusMessage("Connect your Google Sheet first.", isError = true)
             return
         }
         isRefreshing = true
-        errorMessage = null
+        statusMessage = null
         try {
             pendingEntries = withContext(Dispatchers.IO) { syncManager.fetchNewEntries() }
-        } catch (t: Throwable) {
-            errorMessage = "Couldn't read the sheet: ${t.message}"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            statusMessage = StatusMessage("Couldn't read the sheet: ${e.message}", isError = true)
         } finally {
             isRefreshing = false
         }
     }
 
-    fun logEntry(entry: SheetFoodEntry) {
+    /** Logs [entries] one at a time. Any that fail stay in the list. */
+    fun logEntries(entries: List<SheetFoodEntry>) {
+        if (isLogging || isRefreshing) return
+        isLogging = true
+        statusMessage = null
         scope.launch {
+            var failedCount = 0
+            var firstFailure: String? = null
             try {
-                healthConnectManager.logFood(entry.toFoodEntry())
-                syncManager.markImported(entry.rowNumber)
-                pendingEntries = pendingEntries.filterNot { it.rowNumber == entry.rowNumber }
-            } catch (t: Throwable) {
-                errorMessage = "Couldn't save '${entry.name ?: "entry"}': ${t.message}"
+                for (entry in entries) {
+                    try {
+                        // Leaving the screen must not separate saving a row from marking it as logged.
+                        withContext(NonCancellable) {
+                            healthConnectManager.logFood(entry.toFoodEntry())
+                            syncManager.markImported(entry)
+                        }
+                        pendingEntries = pendingEntries.filterNot { it.rowNumber == entry.rowNumber }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failedCount++
+                        if (firstFailure == null) {
+                            firstFailure = "Couldn't save '${entry.name ?: "Row ${entry.rowNumber}"}': ${e.message}"
+                        }
+                    }
+                }
+            } finally {
+                isLogging = false
+            }
+            firstFailure?.let {
+                val more = if (failedCount > 1) " (${failedCount - 1} more also failed)" else ""
+                statusMessage = StatusMessage(it + more, isError = true)
             }
         }
     }
@@ -114,23 +141,28 @@ fun SheetSyncScreen(
         )
         Spacer(Modifier.height(16.dp))
 
-        StatusBanner(message = errorMessage, isError = true, onDismiss = { errorMessage = null })
-        if (errorMessage != null) Spacer(Modifier.height(16.dp))
+        StatusBanner(message = statusMessage, onDismiss = { statusMessage = null })
+        if (statusMessage != null) Spacer(Modifier.height(16.dp))
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { scope.launch { refresh() } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (pendingEntries.isEmpty() && !isRefreshing && errorMessage == null) {
-                Text("Nothing new \u2014 you're all caught up.", color = TextSecondary)
-            }
-
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Fills the screen even when empty, otherwise there is nothing to pull on.
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 32.dp),
+            ) {
+                if (pendingEntries.isEmpty() && !isRefreshing && statusMessage == null && config.isConfigured) {
+                    item { Text("Nothing new \u2014 you're all caught up.", color = TextSecondary) }
+                }
                 if (pendingEntries.size > 1) {
                     item {
                         Button(
-                            onClick = { pendingEntries.forEach(::logEntry) },
+                            onClick = { logEntries(pendingEntries) },
+                            enabled = !isLogging && !isRefreshing,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
@@ -161,33 +193,19 @@ fun SheetSyncScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    MacroDot(MacroEnergy)
-                                    Text("${entry.energyKcal?.toInt() ?: 0} kcal", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                }
-                                entry.fatGrams?.let {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        MacroDot(MacroFat)
-                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                    }
-                                }
-                                entry.proteinGrams?.let {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        MacroDot(MacroProtein)
-                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                    }
-                                }
-                                entry.carbsGrams?.let {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        MacroDot(MacroCarbs)
-                                        Text("${it.toInt()}g", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                    }
-                                }
-                            }
+                            MacroSummary(
+                                energyKcal = entry.energyKcal,
+                                fatGrams = entry.fatGrams,
+                                proteinGrams = entry.proteinGrams,
+                                carbsGrams = entry.carbsGrams,
+                            )
                             Spacer(Modifier.height(14.dp))
                             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(onClick = { logEntry(entry) }, shape = RoundedCornerShape(50)) {
+                                OutlinedButton(
+                                    onClick = { logEntries(listOf(entry)) },
+                                    enabled = !isLogging && !isRefreshing,
+                                    shape = RoundedCornerShape(50),
+                                ) {
                                     Text("Log")
                                 }
                             }

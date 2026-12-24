@@ -1,5 +1,6 @@
 package com.bharath.foodtracker.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bharath.foodtracker.sheets.SheetSyncConfig
+import com.bharath.foodtracker.sheets.parseServiceAccountJson
 import com.bharath.foodtracker.ui.theme.TextSecondary
 
 @Composable
@@ -41,7 +44,12 @@ fun SetupScreen(onBack: () -> Unit) {
     var serviceAccountJson by remember { mutableStateOf(config.serviceAccountJson.orEmpty()) }
     var spreadsheetId by remember { mutableStateOf(config.spreadsheetId.orEmpty()) }
     var sheetName by remember { mutableStateOf(config.sheetName) }
-    var savedMessage by remember { mutableStateOf<String?>(null) }
+    var statusMessage by remember { mutableStateOf<StatusMessage?>(null) }
+
+    // Once a complete key is in place, show whose it is instead of the secret itself.
+    val keyEmail = remember(serviceAccountJson) {
+        runCatching { parseServiceAccountJson(serviceAccountJson).clientEmail }.getOrNull()
+    }
 
     Column(
         modifier = Modifier
@@ -73,21 +81,38 @@ fun SetupScreen(onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("Service account JSON key")
             Spacer(Modifier.weight(1f))
-            TonalIconButton(
-                icon = Icons.Filled.ContentPaste,
-                contentDescription = "Paste",
-                onClick = { clipboardManager.getText()?.text?.let { serviceAccountJson = it } },
-            )
+            if (keyEmail == null) {
+                TonalIconButton(
+                    icon = Icons.Filled.ContentPaste,
+                    contentDescription = "Paste",
+                    onClick = { clipboardManager.getText()?.text?.let { serviceAccountJson = it } },
+                )
+            } else {
+                TextButton(onClick = { serviceAccountJson = "" }) { Text("Replace") }
+            }
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = serviceAccountJson,
-            onValueChange = { serviceAccountJson = it },
-            placeholder = { Text("Paste the whole .json file contents here") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = filledFieldColors(),
-        )
+        if (keyEmail == null) {
+            OutlinedTextField(
+                value = serviceAccountJson,
+                onValueChange = { serviceAccountJson = it },
+                placeholder = { Text("Paste the whole .json file contents here") },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = filledFieldColors(),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+            ) {
+                Text("Key added (hidden)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Text(keyEmail, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -116,9 +141,8 @@ fun SetupScreen(onBack: () -> Unit) {
         )
 
         StatusBanner(
-            message = savedMessage,
-            isError = false,
-            onDismiss = { savedMessage = null },
+            message = statusMessage,
+            onDismiss = { statusMessage = null },
             modifier = Modifier.padding(top = 20.dp),
         )
 
@@ -126,10 +150,16 @@ fun SetupScreen(onBack: () -> Unit) {
 
         Button(
             onClick = {
-                config.serviceAccountJson = serviceAccountJson.trim().ifBlank { null }
-                config.spreadsheetId = spreadsheetId.trim().ifBlank { null }
-                config.sheetName = sheetName.trim().ifBlank { "Sheet1" }
-                savedMessage = "Saved."
+                if (keyEmail == null && serviceAccountJson.isNotBlank()) {
+                    statusMessage = StatusMessage(
+                        "That isn't a complete service account key. Paste the whole .json file.",
+                        isError = true,
+                    )
+                } else {
+                    config.serviceAccountJson = serviceAccountJson.trim().ifBlank { null }
+                    config.setSheet(spreadsheetId.trim().ifBlank { null }, sheetName.trim().ifBlank { "Sheet1" })
+                    statusMessage = StatusMessage("Saved.", isError = false)
+                }
             },
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(50),

@@ -21,7 +21,7 @@ val AccentDeep = Color(0xFF0EA371)
 val AccentSoft = Color(0xFF1C3A2E)
 
 // Macro identity colors — used as small accent dots/badges, not full fills.
-val MacroEnergy = Color(0xFFF5A524)
+val MacroEnergy = Accent
 val MacroFat = Color(0xFFF472B6)
 val MacroProtein = Color(0xFF60A5FA)
 val MacroCarbs = Color(0xFFFBBF24)

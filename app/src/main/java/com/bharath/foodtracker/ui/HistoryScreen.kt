@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,10 +18,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,13 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.records.NutritionRecord
 import com.bharath.foodtracker.HealthConnectManager
-import com.bharath.foodtracker.ui.theme.MacroCarbs
-import com.bharath.foodtracker.ui.theme.MacroFat
-import com.bharath.foodtracker.ui.theme.MacroProtein
 import com.bharath.foodtracker.ui.theme.TextSecondary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToLong
 
 @Composable
 fun HistoryScreen(
@@ -48,10 +50,40 @@ fun HistoryScreen(
 ) {
     var entries by remember { mutableStateOf<List<NutritionRecord>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var statusMessage by remember { mutableStateOf<StatusMessage?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var entryToDelete by remember { mutableStateOf<NutritionRecord?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun reload() {
-        entries = healthConnectManager.readTodayEntries()
+        try {
+            entries = healthConnectManager.readTodayEntries()
+            loadFailed = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            loadFailed = true
+            statusMessage = StatusMessage(
+                "Food Tracker needs Health Connect permission to show today's log. You can allow it in Health Connect's settings.",
+                isError = true,
+            )
+        } catch (e: Exception) {
+            loadFailed = true
+            statusMessage = StatusMessage("Couldn't read today's log: ${e.message}", isError = true)
+        }
+    }
+
+    fun delete(record: NutritionRecord) {
+        scope.launch {
+            try {
+                healthConnectManager.deleteEntry(record.metadata.id)
+                reload()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                statusMessage = StatusMessage("Couldn't delete the entry: ${e.message}", isError = true)
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -61,6 +93,25 @@ fun HistoryScreen(
     }
 
     val timeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a") }
+
+    entryToDelete?.let { record ->
+        AlertDialog(
+            onDismissRequest = { entryToDelete = null },
+            title = { Text("Delete entry?") },
+            text = { Text("\"${record.name?.takeIf { it.isNotBlank() } ?: "Custom log"}\" will be removed from Health Connect.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        entryToDelete = null
+                        delete(record)
+                    },
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { entryToDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 48.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -73,6 +124,12 @@ fun HistoryScreen(
             )
         }
 
+        StatusBanner(
+            message = statusMessage,
+            onDismiss = { statusMessage = null },
+            modifier = Modifier.padding(top = 16.dp),
+        )
+
         Spacer(Modifier.height(20.dp))
 
         val totalKcal = entries.sumOf { it.energy?.inKilocalories ?: 0.0 }
@@ -80,7 +137,7 @@ fun HistoryScreen(
             SectionLabel("Total today")
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${totalKcal.toInt()} kcal",
+                text = if (loadFailed) "—" else "${totalKcal.roundToLong()} kcal",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -92,11 +149,14 @@ fun HistoryScreen(
             ScreenLoadingIndicator()
         }
 
-        AnimatedVisibility(visible = !isLoading && entries.isEmpty(), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = !isLoading && !loadFailed && entries.isEmpty(), enter = fadeIn(), exit = fadeOut()) {
             Text("Nothing logged yet today.", color = TextSecondary, modifier = Modifier.padding(top = 8.dp))
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 32.dp),
+        ) {
             items(entries, key = { it.metadata.id }) { record ->
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -120,34 +180,21 @@ fun HistoryScreen(
                                 color = TextSecondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                record.energy?.let { MacroChip("${it.inKilocalories.toInt()} kcal", null) }
-                                record.totalFat?.let { MacroChip("${it.inGrams.toInt()}g", MacroFat) }
-                                record.protein?.let { MacroChip("${it.inGrams.toInt()}g", MacroProtein) }
-                                record.totalCarbohydrate?.let { MacroChip("${it.inGrams.toInt()}g", MacroCarbs) }
-                            }
+                            MacroSummary(
+                                energyKcal = record.energy?.inKilocalories,
+                                fatGrams = record.totalFat?.inGrams,
+                                proteinGrams = record.protein?.inGrams,
+                                carbsGrams = record.totalCarbohydrate?.inGrams,
+                            )
                         }
                         TonalIconButton(
                             icon = Icons.Filled.Delete,
                             contentDescription = "Delete",
-                            onClick = {
-                                scope.launch {
-                                    healthConnectManager.deleteEntry(record.metadata.id)
-                                    reload()
-                                }
-                            },
+                            onClick = { entryToDelete = record },
                         )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MacroChip(text: String, dotColor: androidx.compose.ui.graphics.Color?) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (dotColor != null) MacroDot(dotColor)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
     }
 }

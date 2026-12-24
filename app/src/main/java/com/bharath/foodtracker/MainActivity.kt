@@ -24,7 +24,9 @@ import com.bharath.foodtracker.ui.CustomLogScreen
 import com.bharath.foodtracker.ui.HistoryScreen
 import com.bharath.foodtracker.ui.SetupScreen
 import com.bharath.foodtracker.ui.SheetSyncScreen
+import com.bharath.foodtracker.ui.StatusMessage
 import com.bharath.foodtracker.ui.theme.FoodTrackerTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -48,7 +50,8 @@ private fun FoodTrackerApp() {
     val scope = rememberCoroutineScope()
 
     var hasPermissions by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var statusMessage by remember { mutableStateOf<StatusMessage?>(null) }
+    var isLogging by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = healthConnectManager.requestPermissionsContract()
@@ -56,14 +59,20 @@ private fun FoodTrackerApp() {
         scope.launch {
             hasPermissions = healthConnectManager.hasAllPermissions()
             if (!hasPermissions) {
-                statusMessage = "Health Connect permissions were not granted, so entries won't sync."
+                statusMessage = StatusMessage(
+                    "Health Connect permissions were not granted, so entries won't sync.",
+                    isError = true,
+                )
             }
         }
     }
 
     LaunchedEffect(Unit) {
         if (!HealthConnectManager.isAvailable(context)) {
-            statusMessage = "Install the Health Connect app from the Play Store to sync your logs."
+            statusMessage = StatusMessage(
+                "Install the Health Connect app from the Play Store to sync your logs.",
+                isError = true,
+            )
             return@LaunchedEffect
         }
         hasPermissions = healthConnectManager.hasAllPermissions()
@@ -96,25 +105,35 @@ private fun FoodTrackerApp() {
         composable("customLog") {
             CustomLogScreen(
                 statusMessage = statusMessage,
+                isLogging = isLogging,
                 onDismissStatus = { statusMessage = null },
                 onViewHistory = { navController.navigate("history") },
                 onSyncSheet = { navController.navigate("sheetSync") },
-                onLog = { entry, onDone ->
+                onLog = onLog@{ entry, onDone ->
+                    if (isLogging) return@onLog
+                    isLogging = true
                     scope.launch {
                         try {
                             if (!hasPermissions) {
                                 hasPermissions = healthConnectManager.hasAllPermissions()
                             }
                             if (!hasPermissions) {
-                                statusMessage = "Grant Health Connect permission first, then try logging again."
+                                statusMessage = StatusMessage(
+                                    "Grant Health Connect permission first, then try logging again.",
+                                    isError = true,
+                                )
                                 permissionLauncher.launch(HealthConnectManager.PERMISSIONS)
                                 return@launch
                             }
                             healthConnectManager.logFood(entry)
-                            statusMessage = "Logged to Health Connect."
+                            statusMessage = StatusMessage("Logged to Health Connect.", isError = false)
                             onDone()
-                        } catch (t: Throwable) {
-                            statusMessage = "Couldn't save to Health Connect: ${t.message}"
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            statusMessage = StatusMessage("Couldn't save to Health Connect: ${e.message}", isError = true)
+                        } finally {
+                            isLogging = false
                         }
                     }
                 },

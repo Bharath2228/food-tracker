@@ -7,7 +7,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +25,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +42,13 @@ import com.bharath.foodtracker.ui.theme.ErrorRed
 import com.bharath.foodtracker.ui.theme.ErrorSoft
 import com.bharath.foodtracker.ui.theme.SurfaceElevated
 import com.bharath.foodtracker.ui.theme.SurfaceHigh
+import com.bharath.foodtracker.ui.theme.MacroCarbs
+import com.bharath.foodtracker.ui.theme.MacroEnergy
+import com.bharath.foodtracker.ui.theme.MacroFat
+import com.bharath.foodtracker.ui.theme.MacroProtein
 import com.bharath.foodtracker.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import kotlin.math.roundToLong
 
 /** A circular, tonal icon button — more tappable and modern than a bare icon. */
 @Composable
@@ -80,9 +95,26 @@ fun SectionLabel(text: String) {
     )
 }
 
-/** A dismissible status banner — green for success, red for error. */
+/** Text for a [StatusBanner]. Not a data class, so repeating a message counts as a new one. */
+class StatusMessage(val text: String, val isError: Boolean)
+
+private const val SUCCESS_BANNER_MILLIS = 4_000L
+
+/** A dismissible status banner: red for errors, green for successes, which hide themselves. */
 @Composable
-fun StatusBanner(message: String?, isError: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun StatusBanner(message: StatusMessage?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(message) {
+        if (message != null && !message.isError) {
+            delay(SUCCESS_BANNER_MILLIS)
+            currentOnDismiss()
+        }
+    }
+    // Keeps the text and color in place while the banner animates out.
+    var lastMessage by remember { mutableStateOf(message) }
+    if (message != null) lastMessage = message
+    val isError = lastMessage?.isError == true
+
     AnimatedVisibility(
         visible = message != null,
         enter = fadeIn() + expandVertically(),
@@ -104,7 +136,7 @@ fun StatusBanner(message: String?, isError: Boolean, onDismiss: () -> Unit, modi
                         .background(accent, CircleShape),
                 )
                 Text(
-                    text = message ?: "",
+                    text = lastMessage?.text.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -129,6 +161,35 @@ fun ScreenLoadingIndicator(modifier: Modifier = Modifier) {
 @Composable
 fun MacroDot(color: Color, modifier: Modifier = Modifier) {
     Box(modifier = modifier.size(8.dp).background(color, CircleShape))
+}
+
+/** Named macro values for one entry; missing values are left out. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MacroSummary(energyKcal: Double?, fatGrams: Double?, proteinGrams: Double?, carbsGrams: Double?) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        energyKcal?.let { MacroChip("${it.roundToLong()} kcal", MacroEnergy) }
+        fatGrams?.let { MacroChip("Fat ${formatGrams(it)}", MacroFat) }
+        proteinGrams?.let { MacroChip("Protein ${formatGrams(it)}", MacroProtein) }
+        carbsGrams?.let { MacroChip("Carbs ${formatGrams(it)}", MacroCarbs) }
+    }
+}
+
+@Composable
+private fun MacroChip(text: String, dotColor: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        MacroDot(dotColor)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+    }
+}
+
+/** One decimal at most: "18.6 g", but "45 g" rather than "45.0 g". */
+private fun formatGrams(value: Double): String {
+    val tenths = (value * 10).roundToLong()
+    return if (tenths % 10 == 0L) "${tenths / 10} g" else "${tenths / 10.0} g"
 }
 
 @Composable

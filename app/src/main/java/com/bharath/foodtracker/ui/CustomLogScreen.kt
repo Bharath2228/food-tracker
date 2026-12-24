@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bharath.foodtracker.FoodEntry
 import com.bharath.foodtracker.parseFoodLogText
@@ -47,10 +48,23 @@ import com.bharath.foodtracker.ui.theme.TextSecondary
 
 private val servingUnits = listOf("gram", "ml", "oz", "serving")
 
+private val numberInput = Regex("\\d*\\.?\\d*")
+
+/** Blank is fine (the field is optional); anything else must be a number of zero or more. */
+private fun isValidAmount(text: String): Boolean =
+    text.isBlank() || (text.toDoubleOrNull()?.let { it >= 0 } ?: false)
+
+/** Passes on typed text only while it still looks like a number; a decimal comma becomes a dot. */
+private fun acceptNumber(new: String, onAccept: (String) -> Unit) {
+    val normalized = new.replace(',', '.')
+    if (numberInput.matches(normalized)) onAccept(normalized)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomLogScreen(
-    statusMessage: String?,
+    statusMessage: StatusMessage?,
+    isLogging: Boolean,
     onDismissStatus: () -> Unit,
     onViewHistory: () -> Unit,
     onSyncSheet: () -> Unit,
@@ -71,9 +85,16 @@ fun CustomLogScreen(
         val clip = clipboardManager.getText()?.text ?: return
         val parsed = parseFoodLogText(clip)
         parsed.name?.let { customName = it }
-        parsed.servingValue?.let { servingSize = it }
-        parsed.servingUnit?.let { unit ->
-            servingUnits.firstOrNull { it.startsWith(unit) }?.let { servingUnit = it }
+        parsed.servingValue?.let { value ->
+            val unit = parsed.servingUnit
+            val knownUnit = if (unit == null) {
+                servingUnit
+            } else {
+                servingUnits.firstOrNull { it.startsWith(unit) || unit.startsWith(it) }
+            }
+            // With a unit the app doesn't offer, leave the serving blank rather than mislabel it.
+            servingSize = if (knownUnit != null) value else ""
+            knownUnit?.let { servingUnit = it }
         }
         parsed.energyKcal?.let { energy = it }
         parsed.fatGrams?.let { fat = it }
@@ -83,11 +104,11 @@ fun CustomLogScreen(
 
     fun clearForm() {
         energy = ""; fat = ""; protein = ""; carbs = ""
-        customName = ""; servingSize = ""
+        customName = ""; servingSize = ""; servingUnit = servingUnits.first()
     }
 
-    val canLog = energy.isNotBlank() || fat.isNotBlank() || protein.isNotBlank() || carbs.isNotBlank()
-    val isError = statusMessage?.let { "Couldn't" in it || "not granted" in it } ?: false
+    val macros = listOf(energy, fat, protein, carbs)
+    val canLog = !isLogging && macros.any { it.isNotBlank() } && (macros + servingSize).all(::isValidAmount)
 
     Column(
         modifier = Modifier
@@ -120,7 +141,6 @@ fun CustomLogScreen(
 
         StatusBanner(
             message = statusMessage,
-            isError = isError,
             onDismiss = onDismissStatus,
             modifier = Modifier.padding(top = 16.dp),
         )
@@ -138,13 +158,14 @@ fun CustomLogScreen(
         NumberField(label = "Carbs", value = carbs, onValueChange = { carbs = it }, suffix = "g", dotColor = MacroCarbs)
 
         Spacer(Modifier.height(32.dp))
-        SectionLabel("Save as custom food")
+        SectionLabel("Food details (optional)")
         Spacer(Modifier.height(14.dp))
 
         OutlinedTextField(
             value = customName,
             onValueChange = { customName = it },
-            placeholder = { Text("Custom name") },
+            placeholder = { Text("Food name") },
+            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = filledFieldColors(),
@@ -155,7 +176,8 @@ fun CustomLogScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = servingSize,
-                onValueChange = { servingSize = it },
+                onValueChange = { new -> acceptNumber(new) { servingSize = it } },
+                isError = !isValidAmount(servingSize),
                 placeholder = { Text("Serving size", maxLines = 1) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -200,6 +222,7 @@ fun CustomLogScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(
                 onClick = ::clearForm,
+                enabled = !isLogging,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.weight(1f).height(54.dp),
             ) {
@@ -214,6 +237,7 @@ fun CustomLogScreen(
                             fatGrams = fat.toDoubleOrNull(),
                             proteinGrams = protein.toDoubleOrNull(),
                             carbsGrams = carbs.toDoubleOrNull(),
+                            serving = servingSize.ifBlank { null }?.let { "$it $servingUnit" },
                         ),
                         ::clearForm,
                     )
@@ -226,7 +250,7 @@ fun CustomLogScreen(
                 ),
                 modifier = Modifier.weight(1f).height(54.dp),
             ) {
-                Text("Log", style = MaterialTheme.typography.labelLarge)
+                Text(if (isLogging) "Logging…" else "Log", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -242,16 +266,20 @@ private fun NumberField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { new -> if (new.all { it.isDigit() || it == '.' }) onValueChange(new) },
-        placeholder = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        onValueChange = { new -> acceptNumber(new, onValueChange) },
+        isError = !isValidAmount(value),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
+        leadingIcon = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(start = 16.dp),
+            ) {
                 MacroDot(dotColor)
-                Text(label)
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
             }
         },
-        leadingIcon = if (value.isNotBlank()) {
-            { MacroDot(dotColor, modifier = Modifier.padding(start = 2.dp)) }
-        } else null,
         suffix = { Text(suffix, color = TextSecondary) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),

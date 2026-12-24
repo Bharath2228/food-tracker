@@ -27,7 +27,21 @@ data class FoodEntry(
     val fiberGrams: Double? = null,
     val sugarGrams: Double? = null,
     val sodiumMilligrams: Double? = null,
-)
+    val serving: String? = null,
+) {
+    val hasNutrition: Boolean
+        get() = listOf(
+            energyKcal, fatGrams, proteinGrams, carbsGrams, fiberGrams, sugarGrams, sodiumMilligrams,
+        ).any { it != null }
+
+    /** Health Connect has no serving field, so the serving is kept as part of the name. */
+    val displayName: String?
+        get() {
+            val cleanName = name?.trim()?.ifBlank { null }
+            val cleanServing = serving?.trim()?.ifBlank { null } ?: return cleanName
+            return "${cleanName ?: "Custom log"} ($cleanServing)"
+        }
+}
 
 class HealthConnectManager(private val context: Context) {
 
@@ -59,6 +73,7 @@ class HealthConnectManager(private val context: Context) {
 
     /** Writes one food entry to Health Connect as a single NutritionRecord. */
     suspend fun logFood(entry: FoodEntry) {
+        require(entry.hasNutrition) { "it has no nutrition values" }
         val healthConnectClient = client ?: error("Health Connect is not available on this device")
         val zoneOffset = entry.time.atZone(ZoneId.systemDefault()).offset
 
@@ -67,7 +82,7 @@ class HealthConnectManager(private val context: Context) {
             startZoneOffset = zoneOffset,
             endTime = entry.time.plusSeconds(1),
             endZoneOffset = zoneOffset,
-            name = entry.name,
+            name = entry.displayName,
             mealType = entry.mealType,
             energy = entry.energyKcal?.let { Energy.kilocalories(it) },
             totalFat = entry.fatGrams?.let { Mass.grams(it) },

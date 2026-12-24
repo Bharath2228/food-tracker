@@ -2,7 +2,7 @@ package com.bharath.foodtracker.sheets
 
 /**
  * One parsed row from the log sheet. [rowNumber] is the 1-based row in the sheet
- * (header is row 1), used to track which rows have already been imported.
+ * (header is row 1); [importKey] identifies the row by its content, see [withImportKeys].
  */
 data class SheetFoodEntry(
     val rowNumber: Int,
@@ -18,6 +18,7 @@ data class SheetFoodEntry(
     val fiberGrams: Double?,
     val sugarGrams: Double?,
     val sodiumMilligrams: Double?,
+    val importKey: String = "",
 )
 
 private val columnAliases = mapOf(
@@ -81,5 +82,5 @@ fun parseSheetRows(rows: List<List<String>>): List<SheetFoodEntry> {
             sugarGrams = number(row, sugarIdx),
             sodiumMilligrams = number(row, sodiumIdx),
         )
-    }
+    }.withImportKeys()
 }

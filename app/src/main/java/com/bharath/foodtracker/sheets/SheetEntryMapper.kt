@@ -25,7 +25,13 @@ fun SheetFoodEntry.toInstant(): Instant {
 }
 
 fun SheetFoodEntry.toMealType(): Int =
-    meal?.let { MealType.MEAL_TYPE_STRING_TO_INT_MAP[it.trim().lowercase()] } ?: MealType.MEAL_TYPE_UNKNOWN
+    when (meal?.trim()?.lowercase()) {
+        "breakfast" -> MealType.MEAL_TYPE_BREAKFAST
+        "lunch" -> MealType.MEAL_TYPE_LUNCH
+        "dinner" -> MealType.MEAL_TYPE_DINNER
+        "snack" -> MealType.MEAL_TYPE_SNACK
+        else -> MealType.MEAL_TYPE_UNKNOWN
+    }
 
 fun SheetFoodEntry.toFoodEntry(): FoodEntry = FoodEntry(
     name = name,
@@ -38,4 +44,5 @@ fun SheetFoodEntry.toFoodEntry(): FoodEntry = FoodEntry(
     fiberGrams = fiberGrams,
     sugarGrams = sugarGrams,
     sodiumMilligrams = sodiumMilligrams,
+    serving = serving,
 )

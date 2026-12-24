@@ -14,6 +14,12 @@ data class ParsedLog(
     val carbsGrams: String? = null,
 )
 
+/** "1,200" or "1,200.5": commas group thousands. */
+private val THOUSANDS_NUMBER = Regex("-?\\b\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?(?![\\d,])")
+
+/** "620", "18.6", ".5", or a decimal comma such as "18,6". */
+private val PLAIN_NUMBER = Regex("-?(?:\\d+(?:[.,]\\d+)?|\\.\\d+)")
+
 /**
  * Parses text in the form:
  *
@@ -53,7 +59,8 @@ fun parseFoodLogText(text: String): ParsedLog {
 
     fun firstNumber(value: String?): String? {
         if (value == null) return null
-        return Regex("-?\\d+(?:\\.\\d+)?").find(value)?.value
+        THOUSANDS_NUMBER.find(value)?.let { return it.value.replace(",", "") }
+        return PLAIN_NUMBER.find(value)?.value?.replace(',', '.')
     }
 
     fun firstUnit(value: String?): String? {

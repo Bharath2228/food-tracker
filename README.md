@@ -14,6 +14,8 @@ from it) picks them up.
 - **Google Sheet sync** (`ui/SheetSyncScreen.kt`, `sheets/`) — if muse instead logs rows
   into a Google Sheet, tap the cloud-sync icon and pull to refresh to pull in any new
   rows, review them, and log each to Health Connect. See "Google Sheet sync" below.
+- **Serving size** — Health Connect has no serving field, so it's saved in the entry's name,
+  e.g. `Chicken Rice (350 gram)`.
 - **Health Connect sync** (`HealthConnectManager.kt`) — on Log, writes a `NutritionRecord`
   to Health Connect (now including meal type and fiber/sugar/sodium when present).
   Requests `READ_NUTRITION` / `WRITE_NUTRITION` permission on first launch.
@@ -85,8 +87,9 @@ Energy/Fat/Protein/Carbs are required, the rest are optional per row):
 - Column headers are matched case-insensitively and tolerate a few variants (e.g. "Carbs",
   "Carbs (g)" and "Carbohydrates" all work) — see `sheets/SheetRowParser.kt` for the exact
   list if you want to use different wording with muse.
-- The app tracks which row number it last imported (stored on-device), so re-running sync
-  only ever picks up rows appended after that — editing old rows won't re-import them.
+- The app remembers which rows it has logged by their content (stored on-device), so you can
+  log rows in any order and clear or refill the sheet. Editing a row you already logged makes
+  it show up for review again; logging it again adds a second entry.
 
 ### 2. Create the service account (one-time, ~5 minutes)
 
@@ -135,6 +138,7 @@ app/src/main/java/com/bharath/foodtracker/
   sheets/SheetEntryMapper.kt  — maps a sheet row to a Health Connect FoodEntry
   sheets/SheetSyncConfig.kt   — encrypted on-device credential/config storage
   sheets/SheetSyncManager.kt  — fetch + filter rows not yet imported
+  sheets/SheetImportTracking.kt — tells already-logged rows from new ones
 ```
 
 ## Status
