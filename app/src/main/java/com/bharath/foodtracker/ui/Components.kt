@@ -50,6 +50,9 @@ import com.bharath.foodtracker.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlin.math.roundToLong
 
+/** Space between the status bar and a screen's header. */
+val ScreenTopPadding = 24.dp
+
 /** A circular, tonal icon button — more tappable and modern than a bare icon. */
 @Composable
 fun TonalIconButton(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,7 +122,7 @@ fun SheetSyncScreen(
 
     LaunchedEffect(Unit) { refresh() }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 48.dp)) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp).padding(top = ScreenTopPadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TonalIconButton(Icons.Filled.ArrowBack, "Back", onBack)
             Text(
